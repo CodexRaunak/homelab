@@ -1,0 +1,32 @@
+# =====================================================================
+# SECRETS — never commit plaintext. These files carry cluster CA keys,
+# bootstrap tokens, and client certs. Once SOPS+age is set up (see
+# talos/README.md), encrypted *.sops.yaml versions CAN be committed and
+# should be un-ignored explicitly.
+# =====================================================================
+
+# Talos machine configs (embed cluster secrets & CA private keys)
+talos/controlplane.yaml
+talos/worker.yaml
+
+# Client credentials
+talos/talosconfig
+talos/kubeconfig
+**/kubeconfig
+**/talosconfig
+
+# All local backups
+talos/_backups/
+
+# age private keys — the one thing that must NEVER leave this machine
+*.agekey
+age.key
+key.txt
+
+# Allow-list: encrypted secrets are safe to track once they exist
+!*.sops.yaml
+!*.sops.yml
+
+# macOS / editor cruft
+.DS_Store
+*.swp

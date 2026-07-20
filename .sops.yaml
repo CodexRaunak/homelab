@@ -1,0 +1,19 @@
+# SOPS configuration — activates once `age` and `sops` are installed.
+#
+# Setup (Phase 4, or sooner if you want the Talos configs safely in git):
+#   brew install sops age
+#   age-keygen -o ~/.config/sops/age/keys.txt      # prints the public key
+#   # paste the public key (age1...) below, replacing the placeholder
+#
+# Then encrypt in place:
+#   sops --encrypt --in-place talos/controlplane.yaml   # -> becomes committable
+#   # or split secrets out with talhelper for a cleaner layout
+#
+# Once encrypted, remove the matching entries from .gitignore so the
+# *.sops.yaml files get tracked.
+
+creation_rules:
+  - path_regex: talos/.*\.ya?ml$
+    age: "REPLACE_WITH_YOUR_AGE_PUBLIC_KEY"   # age1...
+  - path_regex: .*\.sops\.ya?ml$
+    age: "REPLACE_WITH_YOUR_AGE_PUBLIC_KEY"   # age1...
