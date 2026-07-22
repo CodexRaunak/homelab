@@ -1,0 +1,20 @@
+# ingress-nginx for cluster `asterin` — Phase 2.
+# Chart:   ingress-nginx/ingress-nginx 4.15.1
+# Install: helm install ingress-nginx ingress-nginx/ingress-nginx --version 4.15.1 \
+#            --namespace ingress-nginx --create-namespace -f bootstrap/ingress-nginx/values.yaml
+#
+# The controller Service is type: LoadBalancer, so Cilium LB-IPAM assigns it a
+# VIP from lan-pool. Pinned to .240 so the sslip.io hostnames stay stable.
+controller:
+  kind: Deployment
+  replicaCount: 1
+  service:
+    type: LoadBalancer
+    annotations:
+      # Cilium LB-IPAM: request this specific IP from the pool.
+      lbipam.cilium.io/ips: "192.168.29.240"
+  ingressClassResource:
+    default: true          # nginx is the default IngressClass for the cluster
+  # single node: keep the admission webhook, drop anti-affinity noise
+  admissionWebhooks:
+    enabled: true

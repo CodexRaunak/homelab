@@ -14,8 +14,8 @@ it — the standard config-repo / app-repo split.
 
 ```
 talos/           Phase 1 — machine configs for `asterin` (secrets gitignored until SOPS)
-bootstrap/       Phase 2 — things Argo can't install itself (Cilium, cert-manager, Argo CD)
-infrastructure/  Phases 2–3,6 — MetalLB, ingress, storage, Kyverno
+bootstrap/       Phase 2 — Helm-installed base (Cilium, ingress-nginx, cert-manager; later Argo CD)
+infrastructure/  Phases 2–3,6 — Cilium LB-IPAM pool, storage, Kyverno
 monitoring/      Phase 5 — kube-prometheus-stack, Loki
 apps/            Phase 4+ — Argo Applications (app-of-apps), incl. TaskHub
 docs/            roadmap + per-phase "what broke / what I learned" notes
@@ -37,7 +37,7 @@ Talos client certs that leaked during first boot.**
 
 - [x] Phase 1 — Talos single-node cluster up (`asterin`, k8s v1.36.2)
 - [ ] Regenerate leaked client certs + set up SOPS/age
-- [ ] Phase 2 — Cilium + Hubble, MetalLB, ingress, LAN DNS, cert-manager
+- [x] Phase 2 — Cilium + Hubble, Cilium LB-IPAM (192.168.29.240-250), ingress-nginx, cert-manager (self-signed CA); DNS via sslip.io for now. See [`docs/phase-2-networking.md`](docs/phase-2-networking.md)
 - [ ] Phase 3 — local-path storage
 - [ ] Phase 4 — GHCR + Actions + Argo CD + SOPS → TaskHub on the homelab
 - [ ] Phase 5 — Prometheus / Grafana / Loki

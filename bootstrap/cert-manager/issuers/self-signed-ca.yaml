@@ -1,0 +1,43 @@
+# Self-signed CA chain for cluster `asterin` — Phase 2 TLS.
+#
+# Pattern (cert-manager's recommended bootstrap):
+#   1. selfsigned-bootstrap ClusterIssuer — issues nothing but the root below.
+#   2. asterin-root-ca Certificate       — the homelab's own CA, self-signed.
+#   3. asterin-ca ClusterIssuer          — signs leaf certs FROM that CA.
+#
+# Import the root CA (kubectl get secret asterin-root-ca -n cert-manager
+# -o jsonpath='{.data.tls\.crt}' | base64 -d) into your machines'/phones' trust
+# stores to make homelab HTTPS trusted without warnings. Later, a real domain +
+# Let's Encrypt DNS-01 replaces this for public-trusted certs.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: selfsigned-bootstrap
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: asterin-root-ca
+  namespace: cert-manager
+spec:
+  isCA: true
+  commonName: asterin-homelab-root-ca
+  secretName: asterin-root-ca
+  duration: 87600h # 10 years
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: selfsigned-bootstrap
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: asterin-ca
+spec:
+  ca:
+    secretName: asterin-root-ca

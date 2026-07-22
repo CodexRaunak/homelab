@@ -1,0 +1,23 @@
+# L2 announcement policy: make Cilium answer ARP for LoadBalancer VIPs on the
+# LAN NIC, so other hosts on 192.168.29.0/24 can reach them. This is the
+# bare-metal equivalent of a cloud load balancer — one elected node owns each
+# VIP and replies to ARP for it (fine for a single node; at multi-node this is
+# the L2-mode limitation to revisit vs BGP).
+#
+# apiVersion cilium.io/v2alpha1 — only version served for this CRD in 1.19.6.
+apiVersion: cilium.io/v2alpha1
+kind: CiliumL2AnnouncementPolicy
+metadata:
+  name: lan-l2
+spec:
+  # Broad selector — matches the single node. (Note: if ARP fails to answer,
+  # suspect the node's node.kubernetes.io/exclude-from-external-load-balancers
+  # label, added by Talos on control-plane nodes.)
+  nodeSelector:
+    matchLabels:
+      kubernetes.io/os: linux
+  # Announce only on the physical LAN interface, not cilium_host/lxc/flannel.
+  interfaces:
+    - enp1s0
+  externalIPs: true
+  loadBalancerIPs: true
