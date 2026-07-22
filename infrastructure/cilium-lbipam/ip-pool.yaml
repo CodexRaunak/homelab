@@ -1,0 +1,13 @@
+# Bare-metal LoadBalancer IP pool for cluster `asterin`.
+# Cilium LB-IPAM hands these LAN IPs to Services of type: LoadBalancer.
+# Range 192.168.29.240-250 is on the LAN but OUTSIDE the router's DHCP pool
+# (confirmed with the operator) so nothing else can claim these addresses.
+# apiVersion cilium.io/v2 — the stable version served by Cilium 1.19.6.
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: lan-pool
+spec:
+  blocks:
+    - start: 192.168.29.240
+      stop: 192.168.29.250

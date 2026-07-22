@@ -1,0 +1,21 @@
+# Phase 2 machine-config patch for cluster `asterin`.
+# Apply:  talosctl -n 192.168.29.115 patch mc --mode=auto \
+#           -p @talos/patches/phase2-cilium-kubeproxyless.yaml
+#
+# Three coupled changes:
+#   1. cni.name: none      — stop Talos managing Flannel; Cilium becomes the CNI.
+#   2. proxy.disabled: true — remove kube-proxy; Cilium replaces it (via KubePrism).
+#   3. allowSchedulingOnControlPlanes — single node must run workloads too
+#      (removes the control-plane NoSchedule taint).
+#
+# WARNING: after this applies, the node has NO CNI and goes NotReady. Talos
+# auto-reboots to retry if a CNI isn't running within ~10 min — install Cilium
+# immediately. talosctl keeps working throughout (Talos API is independent of
+# the pod network), so this is recoverable by re-patching or rebooting.
+cluster:
+  network:
+    cni:
+      name: none
+  proxy:
+    disabled: true
+  allowSchedulingOnControlPlanes: true

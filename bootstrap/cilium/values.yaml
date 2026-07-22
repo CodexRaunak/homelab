@@ -1,0 +1,56 @@
+# Cilium for Talos cluster `asterin` — Phase 2
+# Role: CNI (replaces Flannel) + full kube-proxy replacement (via Talos KubePrism)
+#       + LoadBalancer L2 announcements + Hubble observability.
+#
+# Chart:   cilium/cilium 1.19.6
+# Install: helm install cilium cilium/cilium --version 1.19.6 \
+#            --namespace kube-system -f bootstrap/cilium/values.yaml
+#
+# Prereq (Talos machineconfig, see talos/patches/phase2-cilium-kubeproxyless.yaml):
+#   cluster.network.cni.name: none   +   cluster.proxy.disabled: true
+
+ipam:
+  mode: kubernetes
+
+# --- kube-proxy replacement -------------------------------------------------
+# With kube-proxy gone, Cilium cannot reach the apiserver via the kubernetes
+# ClusterIP. Point it at Talos KubePrism (local API load-balancer on :7445).
+kubeProxyReplacement: true
+k8sServiceHost: localhost
+k8sServicePort: 7445
+
+# --- Talos-specific runtime requirements ------------------------------------
+# Talos already mounts cgroupv2 read-write and runs a locked-down container
+# runtime, so Cilium must NOT auto-mount cgroup and needs explicit capabilities.
+securityContext:
+  capabilities:
+    ciliumAgent:
+      [CHOWN, KILL, NET_ADMIN, NET_RAW, IPC_LOCK, SYS_ADMIN, SYS_RESOURCE, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    cleanCiliumState: [NET_ADMIN, SYS_ADMIN, SYS_RESOURCE]
+cgroup:
+  autoMount:
+    enabled: false
+  hostRoot: /sys/fs/cgroup
+
+# --- bare-metal LoadBalancer (L2/ARP) ---------------------------------------
+# Announce LoadBalancer VIPs on the LAN via ARP. The IP pool + policy live in
+# infrastructure/cilium-lbipam/. Bumped client rate limit so L2 lease renewals
+# aren't throttled on a busy single node.
+l2announcements:
+  enabled: true
+externalIPs:
+  enabled: true
+k8sClientRateLimit:
+  qps: 20
+  burst: 40
+
+# --- Hubble — see NetworkPolicy allow/deny flows ----------------------------
+hubble:
+  relay:
+    enabled: true
+  ui:
+    enabled: true
+
+# Single-node cluster: one operator replica (default 2 would sit Pending).
+operator:
+  replicas: 1
