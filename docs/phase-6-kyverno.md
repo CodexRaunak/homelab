@@ -69,6 +69,24 @@ validation reports the rest.
 - **mutate/generate have no Audit mode** — they act by design. Only *validate* has Audit/Enforce.
   That's why they're scoped to an opt-in namespace even in the "audit" pass.
 
+## Update — image verification + scheduled cleanup (the other 2 policy types)
+
+Added the remaining two Kyverno capabilities (`infrastructure/kyverno-policies/`):
+
+- **`verify-image-signatures`** (`verifyImages`) — verifies a container image's cosign/Sigstore
+  signature *at admission* (supply-chain security). Audit + allowlist-scoped; `mutateDigest:false`
+  keeps it report-only. Demoed: an unsigned `busybox` → PolicyReport `fail` ("no signatures found").
+  Gotchas: runs at admission only (`background:false`), needs registry + `rekor.sigstore.dev`
+  egress, bumped `webhookTimeoutSeconds`.
+- **`cleanup-labeled-demo-pods`** (`ClusterCleanupPolicy`) — the cleanup-controller deletes matched
+  resources on a cron. **Double opt-in** (namespace label `kyverno-policy=enabled` AND pod label
+  `cleanup=demo`). Demoed: a labelled pod auto-deleted in ~84s; an unlabelled one survived.
+  Gotcha: the cleanup-controller has **no delete RBAC by default** — grant it via a ClusterRole
+  labelled `rbac.kyverno.io/aggregate-to-cleanup-controller: "true"` (included in `cleanup-policy.yaml`).
+
+Both use the classic CRDs for consistency; v1.18 also ships CEL-based `ImageValidatingPolicy` /
+`DeletingPolicy` successors.
+
 ## Next (to close Phase 6 later)
 
 - Flip validate policies to **Enforce** — but first prove exclusions by recreating a platform

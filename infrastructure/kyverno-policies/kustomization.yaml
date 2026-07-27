@@ -7,3 +7,5 @@ kind: Kustomization
 resources:
   - validate-policies.yaml
   - mutate-generate-policies.yaml
+  - verify-images-policy.yaml
+  - cleanup-policy.yaml
