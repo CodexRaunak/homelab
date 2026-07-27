@@ -38,7 +38,7 @@ Talos client certs that leaked during first boot.**
 - [x] Phase 1 — Talos single-node cluster up (`asterin`, k8s v1.36.2)
 - [ ] Regenerate leaked client certs + set up SOPS/age
 - [x] Phase 2 — Cilium + Hubble, Cilium LB-IPAM (192.168.29.240-250), ingress-nginx, cert-manager (self-signed CA); DNS via sslip.io for now. See [`docs/phase-2-networking.md`](docs/phase-2-networking.md)
-- [ ] Phase 3 — local-path storage
+- [x] Phase 3 — local-path storage (`local-path` default StorageClass, hostPath on `/var` via kubelet extraMount). See [`docs/phase-3-storage.md`](docs/phase-3-storage.md)
 - [ ] Phase 4 — GHCR + Actions + Argo CD + SOPS → TaskHub on the homelab
 - [ ] Phase 5 — Prometheus / Grafana / Loki
 - [ ] Phase 6 — Kyverno + PSA + Trivy + egress NetworkPolicies

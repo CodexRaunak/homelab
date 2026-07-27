@@ -1,0 +1,24 @@
+# Phase 3 machine-config patch for cluster `asterin`.
+# Apply:  talosctl -n 192.168.29.115 patch mc --mode=auto \
+#           -p @talos/patches/phase3-local-path-storage.yaml
+#
+# Talos runs the kubelet in a container with a read-only host view, so a pod's
+# hostPath volume can only reach a host directory that is explicitly bind-mounted
+# into the kubelet with shared propagation. This exposes /var/local-path-provisioner
+# (on the writable 254 GB EPHEMERAL partition) so local-path-provisioner can back
+# PersistentVolumes with directories there.
+#
+# NOTE: the modern Talos way is a UserVolumeConfig mounted at /var/mnt/<name>, but
+# that carves a new partition and needs free disk / a non-system disk. This node's
+# single 256 GB SSD is fully allocated to EPHEMERAL, so we bind-mount an existing
+# /var path instead — simpler and needs no free space.
+machine:
+  kubelet:
+    extraMounts:
+      - destination: /var/local-path-provisioner
+        type: bind
+        source: /var/local-path-provisioner
+        options:
+          - bind
+          - rshared
+          - rw
