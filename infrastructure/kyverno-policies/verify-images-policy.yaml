@@ -1,0 +1,44 @@
+# Kyverno IMAGE VERIFICATION for cluster `asterin` — Phase 6.
+# The 4th validate-family capability: verify a container image's cosign/sigstore
+# signature at admission (supply-chain security), not just its tag/registry.
+#
+# Audit + allowlist-scoped + fail-open, same discipline as the other policies.
+# mutateDigest:false keeps it report-only (it will NOT rewrite images to digests).
+#
+# NOTE: Kyverno v1.18 also ships a newer CEL-based `ImageValidatingPolicy` (ivpol)
+# CRD as the successor to this verifyImages rule; the classic ClusterPolicy form
+# is used here for consistency with the other 7 policies.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-image-signatures
+spec:
+  # verifyImages calls the registry at admission, so it can't run in background
+  # scanning; give the webhook extra time for the registry/rekor round-trip.
+  background: false
+  failurePolicy: Ignore
+  webhookTimeoutSeconds: 30
+  rules:
+    - name: require-keyless-signature
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaceSelector:
+                matchLabels: { kyverno-policy: enabled }
+      verifyImages:
+        - imageReferences: ["*"]
+          failureAction: Audit      # report unsigned/unverified images; never block (yet)
+          mutateDigest: false       # don't rewrite tag->digest (keep it pure audit)
+          verifyDigest: false
+          required: true            # an image with no matching signature = fail
+          # Trust images keyless-signed via GitHub Actions OIDC (Sigstore public good).
+          # An unsigned image (e.g. docker.io/library/busybox) has no signature to
+          # check and is reported as a failure — the teaching case.
+          attestors:
+            - entries:
+                - keyless:
+                    issuer: "https://token.actions.githubusercontent.com"
+                    subjectRegExp: ".*"
+                    rekor:
+                      url: "https://rekor.sigstore.dev"

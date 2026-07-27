@@ -1,0 +1,39 @@
+# Kyverno CLEANUP / scheduled DELETION for cluster `asterin` — Phase 6.
+# The cleanup-controller deletes matching resources on a cron schedule — useful
+# for TTL-ing ephemeral/CI/debug workloads without a human remembering to.
+#
+# SAFETY: destructive by nature, so this uses DOUBLE opt-in — it only ever deletes
+# pods that are BOTH (a) in a namespace labelled kyverno-policy=enabled AND
+# (b) carry the label cleanup=demo. Nothing unlabelled can be touched.
+#
+# NOTE: Kyverno v1.18 also ships a newer CEL-based `DeletingPolicy` (dpol) CRD;
+# the classic ClusterCleanupPolicy is used here.
+#
+# RBAC: the cleanup-controller ships with NO delete permission on workloads (safe
+# default). We grant pod-delete via an aggregated ClusterRole — Kyverno's cleanup
+# role absorbs any ClusterRole labelled rbac.kyverno.io/aggregate-to-cleanup-controller.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kyverno:cleanup-pods
+  labels:
+    rbac.kyverno.io/aggregate-to-cleanup-controller: "true"
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch, delete]
+---
+apiVersion: kyverno.io/v2
+kind: ClusterCleanupPolicy
+metadata:
+  name: cleanup-labeled-demo-pods
+spec:
+  schedule: "*/1 * * * *"   # every minute (demo cadence; widen for real use)
+  match:
+    any:
+      - resources:
+          kinds: [Pod]
+          namespaceSelector:
+            matchLabels: { kyverno-policy: enabled }   # opt-in #1: the namespace
+          selector:
+            matchLabels: { cleanup: demo }              # opt-in #2: the pod
