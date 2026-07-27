@@ -1,0 +1,127 @@
+# Kyverno VALIDATE policies for cluster `asterin` — Phase 6 (audit stage).
+#
+# Scope + safety (deliberate, learned from the CA-rotation incident):
+#   * failureAction: Audit  -> report violations, never block admission (yet).
+#   * namespaceSelector: kyverno-policy=enabled  -> ALLOWLIST. Policies only touch
+#     namespaces that opt in by label, so platform namespaces (cilium, ingress,
+#     cert-manager, local-path) are never caught when they're recreated on reboot.
+#   * failurePolicy: Ignore -> if the Kyverno webhook is down (single-node reboot),
+#     admission proceeds instead of freezing the cluster (fail-open).
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-latest-tag
+spec:
+  background: true
+  failurePolicy: Ignore
+  rules:
+    - name: require-image-tag
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaceSelector:
+                matchLabels: { kyverno-policy: enabled }
+      validate:
+        failureAction: Audit
+        message: "An explicit image tag is required (untagged images are rejected)."
+        pattern:
+          spec:
+            containers:
+              - image: "*:*"
+    - name: disallow-latest-tag
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaceSelector:
+                matchLabels: { kyverno-policy: enabled }
+      validate:
+        failureAction: Audit
+        message: "Using the ':latest' tag is not allowed — pin an immutable tag/digest."
+        pattern:
+          spec:
+            containers:
+              - image: "!*:latest"
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: restrict-image-registries
+spec:
+  background: true
+  failurePolicy: Ignore
+  rules:
+    - name: validate-registries
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaceSelector:
+                matchLabels: { kyverno-policy: enabled }
+      validate:
+        failureAction: Audit
+        # GOTCHA (teaching point): this checks the literal image string, so a
+        # short name like `nginx:1.27` (which docker resolves to docker.io/...)
+        # will FAIL this pattern — images must be fully qualified with a registry.
+        message: "Images must come from an approved registry (ghcr.io, docker.io, quay.io, registry.k8s.io) and be fully qualified."
+        pattern:
+          spec:
+            containers:
+              - image: "ghcr.io/* | docker.io/* | quay.io/* | registry.k8s.io/*"
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-requests-limits
+spec:
+  background: true
+  failurePolicy: Ignore
+  rules:
+    - name: require-requests-and-mem-limit
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaceSelector:
+                matchLabels: { kyverno-policy: enabled }
+      validate:
+        failureAction: Audit
+        # Require CPU+memory *requests* and a *memory limit*. A CPU limit is
+        # intentionally NOT required — CPU limits cause throttling and are a
+        # common anti-pattern; memory limits prevent OOM noisy-neighbours.
+        message: "Set resources.requests.cpu, requests.memory and limits.memory on every container."
+        pattern:
+          spec:
+            containers:
+              - resources:
+                  requests:
+                    cpu: "?*"
+                    memory: "?*"
+                  limits:
+                    memory: "?*"
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: pod-security-restricted
+spec:
+  background: true
+  failurePolicy: Ignore
+  rules:
+    - name: restricted-profile
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaceSelector:
+                matchLabels: { kyverno-policy: enabled }
+      validate:
+        failureAction: Audit
+        # The cluster already ENFORCES the PSA 'baseline' profile. This audits the
+        # gap to 'restricted' (runAsNonRoot, seccomp, drop ALL caps, no privilege
+        # escalation) — the delta Kyverno reports that baseline-PSA lets through.
+        podSecurity:
+          level: restricted
+          version: latest

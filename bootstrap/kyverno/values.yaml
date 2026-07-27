@@ -1,0 +1,21 @@
+# Kyverno for cluster `asterin` — Phase 6 (pulled forward for learning).
+# Policy engine: validate / mutate / generate admission policies + PolicyReports.
+#
+# Chart:   kyverno/kyverno 3.8.2 (app v1.18.2)
+# Install: helm upgrade --install kyverno kyverno/kyverno --version 3.8.2 \
+#            --namespace kyverno --create-namespace -f bootstrap/kyverno/values.yaml
+#
+# Single node: one replica per controller (the chart's `~` default can pick HA
+# counts). Kyverno runs four controllers:
+#   admission  — evaluates create/update requests (the webhook in the hot path)
+#   background — scans existing resources for the PolicyReports
+#   reports    — aggregates PolicyReport CRs
+#   cleanup    — runs CleanupPolicy TTLs
+admissionController:
+  replicas: 1
+backgroundController:
+  replicas: 1
+cleanupController:
+  replicas: 1
+reportsController:
+  replicas: 1

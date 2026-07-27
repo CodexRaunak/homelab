@@ -41,6 +41,6 @@ Talos client certs that leaked during first boot.**
 - [x] Phase 3 — local-path storage (`local-path` default StorageClass, hostPath on `/var` via kubelet extraMount). See [`docs/phase-3-storage.md`](docs/phase-3-storage.md)
 - [ ] Phase 4 — GHCR + Actions + Argo CD + SOPS → TaskHub on the homelab
 - [ ] Phase 5 — Prometheus / Grafana / Loki
-- [ ] Phase 6 — Kyverno + PSA + Trivy + egress NetworkPolicies
+- [~] Phase 6 — Kyverno installed, policies in **audit** (validate/mutate/generate); PSA baseline already enforced. Enforce flip + Trivy + Falco + egress NetworkPolicies still TODO. See [`docs/phase-6-kyverno.md`](docs/phase-6-kyverno.md)
 - [ ] Phase 7 — Velero + CloudNativePG + Renovate
 - [ ] Phase 8 — more nodes → Longhorn / HA
