@@ -1,0 +1,95 @@
+# Kyverno MUTATE + GENERATE policies for cluster `asterin` — Phase 6.
+#
+# NOTE: unlike validate, mutate and generate have no "Audit" mode — they *act*
+# by design (mutate rewrites the request; generate creates resources). They are
+# scoped to the same opt-in allowlist (namespaceSelector kyverno-policy=enabled),
+# so they only ever touch the demo namespace, never platform namespaces.
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: add-default-resources
+spec:
+  background: false
+  failurePolicy: Ignore
+  rules:
+    - name: add-default-requests
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaceSelector:
+                matchLabels: { kyverno-policy: enabled }
+      # `+(field)` = add only if absent. Injects sane default requests so a pod
+      # with no resources still satisfies require-requests-limits — mutation
+      # fixing the workload instead of just rejecting it.
+      mutate:
+        patchStrategicMerge:
+          spec:
+            containers:
+              - (name): "*"
+                resources:
+                  requests:
+                    +(cpu): "25m"
+                    +(memory): "64Mi"
+                  limits:
+                    +(memory): "128Mi"
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: add-safe-securitycontext
+spec:
+  background: false
+  failurePolicy: Ignore
+  rules:
+    - name: add-seccomp-and-no-privesc
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaceSelector:
+                matchLabels: { kyverno-policy: enabled }
+      # Inject a RuntimeDefault seccomp profile and disable privilege escalation
+      # if the workload didn't set them — nudging pods toward the restricted
+      # profile automatically.
+      mutate:
+        patchStrategicMerge:
+          spec:
+            securityContext:
+              +(seccompProfile):
+                type: RuntimeDefault
+            containers:
+              - (name): "*"
+                securityContext:
+                  +(allowPrivilegeEscalation): false
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: generate-default-netpol
+spec:
+  background: false
+  failurePolicy: Ignore
+  rules:
+    - name: default-deny-ingress-in-opted-in-ns
+      match:
+        any:
+          # Matches the NAMESPACE object itself (selector = the ns labels), so the
+          # moment a namespace is labelled kyverno-policy=enabled, Kyverno creates
+          # a default-deny-ingress NetworkPolicy inside it. `synchronize: true`
+          # re-creates it if someone deletes it.
+          - resources:
+              kinds: [Namespace]
+              selector:
+                matchLabels: { kyverno-policy: enabled }
+      generate:
+        apiVersion: networking.k8s.io/v1
+        kind: NetworkPolicy
+        name: default-deny-ingress
+        namespace: "{{request.object.metadata.name}}"
+        synchronize: true
+        data:
+          spec:
+            podSelector: {}
+            policyTypes: [Ingress]

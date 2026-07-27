@@ -1,0 +1,9 @@
+# Kyverno policies for cluster `asterin` — Phase 6 (audit stage).
+# Apply:  kubectl apply -k infrastructure/kyverno-policies/
+# All policies are allowlist-scoped to namespaces labelled kyverno-policy=enabled,
+# validate rules are failureAction: Audit (report-only). Flip to Enforce later.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - validate-policies.yaml
+  - mutate-generate-policies.yaml
